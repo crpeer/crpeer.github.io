@@ -1,106 +1,151 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. 【功能一】自动加载实时资讯
+    // 1. 资讯加载：远程优先，失败时降级到本地 news.json
     const rssUrl = "https://www.gcores.com/rss";
     const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
 
     fetch(api)
-        .then(response => response.json())
-        .then(data => {
-            const newsBox = document.getElementById('news-box');
-            newsBox.innerHTML = ''; 
-            const items = data.items.slice(0, 3);
-            items.forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'news-card-real';
-                div.innerHTML = `<a href="${item.link}" target="_blank" style="text-decoration:none; color:inherit;"><div class="news-title">${item.title}</div></a>`;
-                newsBox.appendChild(div);
-            });
-        })
-        .catch(err => {
-            document.getElementById('news-box').innerHTML = '<div class="news-card-real"><div class="news-title">资讯服务暂不可用</div></div>';
+        .then(res => res.json())
+        .then(data => renderNews(data.items.slice(0, 3)))
+        .catch(() => {
+            // 网络或 API 失败，使用本地 news.json
+            fetch('news.json')
+                .then(res => res.json())
+                .then(items => renderNews(items))
+                .catch(() => {
+                    document.getElementById('news-box').innerHTML =
+                        '<div class="news-card-real"><div class="news-title">资讯服务暂不可用</div></div>';
+                });
         });
 
-    // 2. 【功能二】预加载原神实时数据
+    function renderNews(items) {
+        const box = document.getElementById('news-box');
+        box.innerHTML = '';
+        items.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'news-card-real';
+            div.innerHTML = `<a href="${item.link || '#'}" target="_blank" style="text-decoration:none; color:inherit;"><div class="news-title">${item.title}</div></a>`;
+            box.appendChild(div);
+        });
+    }
+
+    // 2. 预加载原神数据
     window.genshinData = null;
-    
-    loadGenshinData();
+    window.genshinReady = false;
+
+    loadGenshinData().then(data => {
+        if (data) {
+            window.genshinData = data;
+            window.genshinReady = true;
+            updateGenshinDisplay(data);
+        }
+    });
 });
 
-// 从 data.json 加载实时数据
+// 加载 data.json，返回 Promise
 function loadGenshinData() {
-    fetch('data.json?t=' + new Date().getTime())
-        .then(response => response.json())
-        .then(data => {
-            window.genshinData = data;
-            console.log("✅ 原神实时数据加载成功:", data);
-            updateGenshinDisplay(data);
-        })
+    return fetch('data.json?t=' + new Date().getTime())
+        .then(res => res.json())
         .catch(err => {
             console.error("❌ 数据加载失败", err);
+            return null;
         });
 }
 
-// 更新显示的数据
+// 完整更新界面
 function updateGenshinDisplay(data) {
+    if (!data) return;
+
     try {
-        if (document.getElementById('gs-days')) {
-            document.getElementById('gs-days').innerText = data.stats.active_day_number || '--';
-            document.getElementById('gs-abyss').innerText = data.stats.spiral_abyss || '--';
-            document.getElementById('gs-achieve').innerText = data.stats.achievement_number || '--';
-            document.getElementById('gs-chars').innerText = data.stats.avatar_number || '--';
+        // 基础统计
+        const stats = data.stats || {};
+        setText('gs-days', stats.active_day_number);
+        setText('gs-abyss', stats.spiral_abyss);
+        setText('gs-achieve', stats.achievement_number);
+        setText('gs-chars', stats.avatar_number);
+
+        // 实时便笺
+        const note = data.daily_note || {};
+        setText('gs-resin', `${note.current_resin || 0} / ${note.max_resin || 200}`);
+        setText('gs-coin', note.current_home_coin || 0);
+        setText('gs-task', note.remain_task_num || 0);
+        setText('gs-expedition', `${note.current_expedition_num || 0} / ${note.max_expedition_num || 5}`);
+
+        // 玩家信息
+        const player = data.player || {};
+        const nameEl = document.querySelector('.hoyo-player-name');
+        if (nameEl) {
+            nameEl.innerHTML = `${player.name || '旅行者'} <span class="hoyo-player-lvl">Lv.${player.level || 1}</span>`;
         }
-        
-        if (document.getElementById('gs-resin')) {
-            const resin = data.daily_note;
-            document.getElementById('gs-resin').innerText = (resin.current_resin || 0) + ' / ' + (resin.max_resin || 200);
-            document.getElementById('gs-coin').innerText = resin.current_home_coin || 0;
-            document.getElementById('gs-task').innerText = resin.remain_task_num || 0;
-            document.getElementById('gs-expedition').innerText = (resin.current_expedition_num || 0) + ' / ' + (resin.max_expedition_num || 5);
+        const uidEl = document.querySelector('.hoyo-uid');
+        if (uidEl) {
+            uidEl.textContent = `${player.server || '天空岛'} | UID ${player.uid || '--'}`;
+        }
+        const avatarImg = document.querySelector('.hoyo-avatar-box img');
+        if (avatarImg && player.avatar) {
+            avatarImg.src = player.avatar;
+        }
+
+        // 动态渲染角色列表
+        const chars = data.avatars || [];
+        const showcase = document.querySelector('.hoyo-char-showcase');
+        if (showcase) {
+            if (chars.length > 0) {
+                showcase.innerHTML = chars.slice(0, 8).map(char => `
+                    <div class="hoyo-char-header">
+                        <span>${char.name || '??'} ${getRarityStars(char.rarity)}</span>
+                        <span style="color:#b08a35;">Lv.${char.level || 1}</span>
+                    </div>
+                `).join('');
+            } else {
+                showcase.innerHTML = '<div style="color:#7f7c6d; padding: 8px;">暂无角色数据</div>';
+            }
         }
     } catch (err) {
         console.error("❌ 更新显示数据失败:", err);
     }
 }
 
-// 3. 【功能三】点击头像打开详情页
+function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val ?? '--';
+}
+
+function getRarityStars(rarity) {
+    return '⭐'.repeat(rarity || 4);
+}
+
+// 打开模态框（确保数据就绪）
 function openModal(type) {
-    console.log("🔔 点击了按钮，type:", type);
-    
     const modal = document.getElementById('global-modal');
-    if (!modal) {
-        console.error("❌ 找不到 modal 元素!");
-        return;
-    }
-    
+    if (!modal) return;
+
     if (type === 'gs') {
-        console.log("🎮 准备显示原神数据...");
         document.getElementById('view-gs').style.display = 'block';
         document.getElementById('view-ak').style.display = 'none';
-        
-        // 确保显示最新数据
-        if (window.genshinData) {
-            console.log("✅ 显示预加载的原神数据");
+
+        if (window.genshinReady) {
             updateGenshinDisplay(window.genshinData);
         } else {
-            console.log("⏳ 数据未预加载，正在加载...");
-            loadGenshinData();
+            // 数据尚未加载完成，先显示 loading 文字，再异步获取
+            const showcase = document.querySelector('.hoyo-char-showcase');
+            if (showcase) showcase.innerHTML = '<div style="color:#7f7c6d; padding: 8px;">正在加载角色数据...</div>';
+            loadGenshinData().then(data => {
+                if (data) {
+                    window.genshinData = data;
+                    window.genshinReady = true;
+                    updateGenshinDisplay(data);
+                }
+            });
         }
-        
     } else if (type === 'ak') {
-        console.log("🦅 准备显示明日方舟数据...");
         document.getElementById('view-ak').style.display = 'block';
         document.getElementById('view-gs').style.display = 'none';
     }
-    
-    // 显示模态框
-    modal.style.display = 'flex';
-    console.log("✨ 模态框已显示");
+
+    modal.classList.add('modal-visible');
 }
 
 function closeModal() {
-    console.log("❌ 关闭模态框");
     const modal = document.getElementById('global-modal');
-    if (modal) {
-        modal.style.display = 'none';
-    }
+    if (modal) modal.classList.remove('modal-visible');
 }
