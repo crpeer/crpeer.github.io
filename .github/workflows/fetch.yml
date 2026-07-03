@@ -1,39 +1,40 @@
 name: 自动刷新原神数据
 
 on:
-  workflow_dispatch: # 允许在 GitHub 控制台手动触发流水线
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *'   # 每天 UTC 0:00 执行
 
 permissions:
-  contents: write # 显式声明工作流对当前仓库的写权限，防止推送失败
+  contents: write
 
 jobs:
   execute_pipeline:
     runs-on: ubuntu-latest
-    
+
     steps:
-    - name: 步骤 1 - 检出目标 main 主分支代码
+    - name: 检出 main 分支
       uses: actions/checkout@v4
       with:
-        ref: main # 显式锁定 main 主分支
+        ref: main
 
-    - name: 步骤 2 - 初始化 Python 运行时环境
+    - name: 初始化 Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.10'
 
-    - name: 步骤 3 - 安装网络请求静态依赖模块
+    - name: 安装依赖
       run: pip install requests
 
-    - name: 步骤 4 - 执行中台数据抓取与序列化脚本
+    - name: 执行数据抓取
       env:
-        MIHOYO_COOKIE: ${{ secrets.MIHOYO_COOKIE }} # 注入托管于项目的加密安全凭证
+        MIHOYO_COOKIE: ${{ secrets.MIHOYO_COOKIE }}
       run: python fetch_data.py
 
-    - name: 步骤 5 - 持久化变更数据至远程 main 分支
+    - name: 推送变更
       run: |
         git config --global user.name "github-actions[bot]"
         git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
         git add data.json
-        # 捕获空变更异常（若数据无实质变动，commit失败时不报红中断整个流水线）
         git commit -m "chore: 自动化更新原神动态数据 [skip ci]" || exit 0
         git push origin main
