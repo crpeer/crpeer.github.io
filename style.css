@@ -44,7 +44,7 @@ body { background: linear-gradient(180deg, #7dd3fc 0%, #f1f5f9 60%, #fdba74 100%
 .artwork-window img { width: 100%; height: 100%; object-fit: cover; }
 .frame-footer { margin-top: 15px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; }
 
-/* --- 👑 米游社原生质感模态框 【关键修复】--- */
+/* --- 👑 米游社原生质感模态框 --- */
 .modal-overlay { 
     position: fixed; 
     top: 0; 
@@ -54,7 +54,7 @@ body { background: linear-gradient(180deg, #7dd3fc 0%, #f1f5f9 60%, #fdba74 100%
     background: rgba(15, 23, 42, 0.4); 
     backdrop-filter: blur(8px); 
     -webkit-backdrop-filter: blur(8px); 
-    display: none;
+    display: flex;
     justify-content: center;
     align-items: center;
     z-index: 9999;
@@ -63,8 +63,7 @@ body { background: linear-gradient(180deg, #7dd3fc 0%, #f1f5f9 60%, #fdba74 100%
     transition: opacity 0.3s ease;
 }
 
-.modal-overlay[style*="flex"] {
-    display: flex !important;
+.modal-overlay.modal-visible {
     opacity: 1;
     pointer-events: auto;
 }
@@ -83,7 +82,7 @@ body { background: linear-gradient(180deg, #7dd3fc 0%, #f1f5f9 60%, #fdba74 100%
     z-index: 10000;
 }
 
-.modal-overlay[style*="flex"] .modal-card {
+.modal-visible .modal-card {
     transform: scale(1);
 }
 
