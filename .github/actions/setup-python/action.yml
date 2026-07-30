@@ -1,0 +1,43 @@
+name: setup-python
+description: Prepare a Python executable on the runner.
+inputs:
+  python-version:
+    description: Requested Python version.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REQUESTED_PYTHON_VERSION: ${{ inputs.python-version }}
+      run: |
+        set -euo pipefail
+
+        python_bin="python3"
+        if [ "$REQUESTED_PYTHON_VERSION" = "3.10" ] && command -v python3.10 >/dev/null 2>&1; then
+          python_bin="python3.10"
+        fi
+
+        pip_bin="pip3"
+        if ! command -v "$pip_bin" >/dev/null 2>&1; then
+          pip_bin="$python_bin -m pip"
+        fi
+
+        bin_dir="$RUNNER_TEMP/local-python-bin"
+        mkdir -p "$bin_dir"
+
+        ln -sf "$(command -v "$python_bin")" "$bin_dir/python"
+        ln -sf "$(command -v "$python_bin")" "$bin_dir/python3"
+
+        if command -v pip3 >/dev/null 2>&1; then
+          ln -sf "$(command -v pip3)" "$bin_dir/pip"
+          ln -sf "$(command -v pip3)" "$bin_dir/pip3"
+        else
+          printf '#!/usr/bin/env bash\nexec "%s" -m pip "$@"\n' "$python_bin" > "$bin_dir/pip"
+          chmod +x "$bin_dir/pip"
+          ln -sf "$bin_dir/pip" "$bin_dir/pip3"
+        fi
+
+        if [ -n "${GITHUB_PATH:-}" ]; then
+          printf '%s\n' "$bin_dir" >> "$GITHUB_PATH"
+        fi

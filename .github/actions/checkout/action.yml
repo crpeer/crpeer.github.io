@@ -1,0 +1,32 @@
+name: checkout
+description: Check out the repository into the workspace.
+inputs:
+  repository:
+    description: Repository in owner/name format.
+    required: true
+  ref:
+    description: Ref to check out.
+    required: true
+  token:
+    description: Token used to fetch and push.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        REF: ${{ inputs.ref }}
+        TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        rm -rf "$GITHUB_WORKSPACE"/* "$GITHUB_WORKSPACE"/.[!.]* "$GITHUB_WORKSPACE"/..?* 2>/dev/null || true
+
+        cd "$GITHUB_WORKSPACE"
+        git init .
+        git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+        git fetch --depth=1 origin "${REF}"
+        git checkout --force FETCH_HEAD
+        git remote set-url origin "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
