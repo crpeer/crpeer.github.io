@@ -19,19 +19,42 @@ def generate_web_ds() -> str:
     signature = hashlib.md5(sign_source.encode(encoding="utf-8")).hexdigest()
     return f"{current_time},{random_str},{signature}"
 
-def request_with_retry(url, headers, attempts=3):
+def request_with_retry(url, headers, attempts=6, base_delay=2):
+    last_status = None
+    last_error = None
     for i in range(attempts):
+        retry_index = i + 1
         try:
             headers["DS"] = generate_web_ds()
             response = requests.get(url, headers=headers, timeout=15)
+            last_status = response.status_code
 
             if response.status_code == 200:
                 return response.json()
             else:
-                print(f"请求异常 (状态码: {response.status_code}): {response.text}")
+                if response.status_code in (429, 500, 502, 503, 504):
+                    if retry_index < attempts:
+                        delay = min(base_delay * (2 ** i), 30)
+                        print(f"请求异常 (状态码: {response.status_code})，第 {retry_index}/{attempts} 次，{delay}s 后重试")
+                        time.sleep(delay)
+                        continue
+                    last_error = f"HTTP {response.status_code}"
+                    break
+
+                last_error = f"HTTP {response.status_code}"
+                break
         except Exception as e:
-            print(f"请求报错 (尝试 {i+1}/{attempts}): {str(e)}")
-            time.sleep(3)
+            last_error = str(e)
+            if retry_index < attempts:
+                delay = min(base_delay * (2 ** i), 30)
+                print(f"请求报错，第 {retry_index}/{attempts} 次：{last_error}，{delay}s 后重试")
+                time.sleep(delay)
+                continue
+            break
+    if last_status is not None:
+        print(f"请求最终失败，状态码: {last_status}")
+    elif last_error:
+        print(f"请求最终失败，错误: {last_error}")
     return None
 
 def main():

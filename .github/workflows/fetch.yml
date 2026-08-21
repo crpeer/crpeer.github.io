@@ -3,7 +3,7 @@ name: Fetch Game Data
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: '0 0 1 * *'   # 每月 1 日 UTC 0:00 执行
 
 permissions:
   contents: write
