@@ -1,4 +1,4 @@
-name: 自动刷新原神数据
+name: Fetch Game Data
 
 on:
   workflow_dispatch:
@@ -9,34 +9,31 @@ permissions:
   contents: write
 
 jobs:
-  execute_pipeline:
+  fetch:
     runs-on: ubuntu-latest
 
     steps:
-    - name: 检出 main 分支
-      uses: ./.github/actions/checkout
-      with:
-        repository: ${{ github.repository }}
-        ref: main
-        token: ${{ github.token }}
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: 初始化 Python
-      uses: ./.github/actions/setup-python
-      with:
-        python-version: '3.10'
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
 
-    - name: 安装依赖
-      run: pip install requests
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
 
-    - name: 执行数据抓取
-      env:
-        MIHOYO_COOKIE: ${{ secrets.MIHOYO_COOKIE }}
-      run: python fetch_data.py
+      - name: Fetch data
+        env:
+          MIHOYO_COOKIE: ${{ secrets.MIHOYO_COOKIE }}
+        run: python fetch_data.py
 
-    - name: 推送变更
-      run: |
-        git config --global user.name "github-actions[bot]"
-        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        git add data.json
-        git commit -m "chore: 自动化更新原神动态数据 [skip ci]" || exit 0
-        git push origin main
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "Update game data"
+          git push
