@@ -147,6 +147,37 @@ def main():
     if using_ltoken:
         headers["x-rpc-ltoken"] = using_ltoken
 
+def test_cookie_auth(cookie, headers):
+    print("[auth-test] ==============================")
+    print("[auth-test] 测试米哈游账号绑定接口...")
+    url = "https://api-takumi.mihoyo.com/binding/api/getUserGameRolesByCookie"
+    params = {
+        "game_biz": "hk4e_cn"
+    }
+    try:
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            timeout=30
+        )
+        print("[auth-test] HTTP 状态码:", response.status_code)
+        print("[auth-test] 返回内容:", response.text)
+        try:
+            result = response.json()
+            print("[auth-test] retcode:", result.get("retcode"))
+            print("[auth-test] message:", result.get("message"))
+            if result.get("retcode") == 0:
+                print("[auth-test] Cookie 鉴权成功！")
+                print("[auth-test] 游戏账号:", result.get("data"))
+            else:
+                print("[auth-test] Cookie 鉴权失败")
+        except Exception as e:
+            print("[auth-test] JSON 解析失败:", e)
+    except Exception as e:
+        print("[auth-test] 请求异常:", e)
+    print("[auth-test] ==============================")
+    test_cookie_auth(cookie, headers)
     print("[开始] 正在获取原神玩家数据...")
 
     # 1. 单独请求首页数据
