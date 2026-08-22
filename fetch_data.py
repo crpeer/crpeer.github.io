@@ -2,6 +2,7 @@
 import os
 import sys
 import time
+import uuid        
 import random
 import hashlib
 import requests
@@ -129,6 +130,7 @@ def main():
     # 米游社国服 API
     "x-rpc-app_version": "2.71.1",
     "x-rpc-client_type": "5",
+    "x-rpc-device_id": str(uuid.uuid4()),
     # 请求验证相关
     "X-Requested-With": "com.mihoyo.hyperion",
     "Origin": "https://api-takumi-record.mihoyo.com",
