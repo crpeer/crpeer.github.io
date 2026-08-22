@@ -13,7 +13,7 @@ TARGET_SERVER = "cn_gf01"
 API_BASE = "https://api-takumi-record.mihoyo.com/game_record/app/genshin/api"
 DS2_SALT = "xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs"
 TRANSIENT_HTTP_STATUS = {429, 500, 502, 503, 504}
-TRANSIENT_RETCODE = {-1, -100, 10001}
+TRANSIENT_RETCODE = {-1, -100}
 
 def get_cookie_value(cookie: str, key: str) -> str:
     for item in cookie.split(";"):
@@ -23,12 +23,29 @@ def get_cookie_value(cookie: str, key: str) -> str:
     return ""
 
 def generate_ds2(url: str, body: str = "") -> str:
-    current_time = str(int(time.time()))
-    random_str = str(random.randint(100000, 200000))
-    query = urlparse(url).query
-    sign_source = f"salt={DS2_SALT}&t={current_time}&r={random_str}&b={body}&q={query}"
-    signature = hashlib.md5(sign_source.encode(encoding="utf-8")).hexdigest()
-    return f"{current_time},{random_str},{signature}"
+    """
+    生成米游社国服 App client_type=5 使用的 DS2。
+    GET 请求：body 为空，q 为 URL 中的 query。
+    """
+    t = int(time.time())
+    # DS2 的 r 为 100000~200000 的随机整数。
+    # 特殊情况：100000 需要 +542367。
+    r = random.randint(100000, 200000)
+    if r == 100000:
+        r += 542367
+    parsed = urlparse(url)
+    q = parsed.query
+    # DS2:
+    # salt={salt}&t={t}&r={r}&b={body}&q={query}
+    sign_source = (
+        f"salt={DS2_SALT}"
+        f"&t={t}"
+        f"&r={r}"
+        f"&b={body}"
+        f"&q={q}"
+    )
+    c = hashlib.md5(sign_source.encode("utf-8")).hexdigest()
+    return f"{t},{r},{c}"
 
 def request_with_retry(request_name, url, headers, attempts=6, base_delay=2):
     last_status = None
@@ -108,14 +125,25 @@ def main():
     print(f"[调试] 提取到 LToken: {'是' if bool(using_ltoken) else '否'}")
 
     headers = {
-        "Cookie": cookie,
-        "x-rpc-app_version": "2.71.1",
-        "x-rpc-client_type": "5",
-        "x-rpc-language": "zh-cn",
-        "Accept": "application/json, text/plain, */*",
-        "Referer": "https://webstatic.mihoyo.com/",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-    }
+    "Cookie": cookie,
+    # 米游社国服 API
+    "x-rpc-app_version": "2.71.1",
+    "x-rpc-client_type": "5",
+    # 请求验证相关
+    "X-Requested-With": "com.mihoyo.hyperion",
+    "Origin": "https://api-takumi-record.mihoyo.com",
+    "Referer": "https://webstatic.mihoyo.com/",
+    "Host": "api-takumi-record.mihoyo.com",
+    # 基础请求头
+    "Accept": "application/json, text/plain, */*",
+    "User-Agent": (
+        "Mozilla/5.0 (Linux; Android 13; "
+        "M2101K9C Build/TKQ1.220829.002; wv) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Version/4.0 Chrome/108.0.5359.128 "
+        "Mobile Safari/537.36 miHoYoBBS/2.51.1"
+    ),
+}
     if using_ltoken:
         headers["x-rpc-ltoken"] = using_ltoken
 
