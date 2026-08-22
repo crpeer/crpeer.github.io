@@ -103,6 +103,8 @@ def main():
 
     print("[调试] Cookie 已传入")
     print(f"[调试] Cookie 长度: {len(cookie)}")
+    print(f"[调试] Cookie 包含 ltoken_v2: {'是' if 'ltoken_v2=' in cookie else '否'}")
+    print(f"[调试] Cookie 包含 ltoken: {'是' if 'ltoken=' in cookie else '否'}")
     print(f"[调试] 提取到 LToken: {'是' if bool(using_ltoken) else '否'}")
 
     headers = {
