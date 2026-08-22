@@ -147,6 +147,8 @@ def main():
     if using_ltoken:
         headers["x-rpc-ltoken"] = using_ltoken
 
+        test_cookie_auth(cookie, headers)
+
 def test_cookie_auth(cookie, headers):
     print("[auth-test] ==============================")
     print("[auth-test] 测试米哈游账号绑定接口...")
@@ -177,7 +179,6 @@ def test_cookie_auth(cookie, headers):
     except Exception as e:
         print("[auth-test] 请求异常:", e)
     print("[auth-test] ==============================")
-    test_cookie_auth(cookie, headers)
     print("[开始] 正在获取原神玩家数据...")
 
     # 1. 单独请求首页数据
